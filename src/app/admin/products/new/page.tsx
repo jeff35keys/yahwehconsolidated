@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ToastProvider";
 import { PortalShell } from "@/components/PortalShell";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { PRODUCT_CATEGORIES } from "@/lib/productCategories";
 import { announceInventoryUpdated } from "@/lib/useInventoryRefresh";
 
 type Category = {
@@ -100,10 +101,16 @@ export default function NewProductPage() {
         const { data, error } = await supabase
           .from("categories")
           .select("id, name")
+          .in("name", [...PRODUCT_CATEGORIES])
           .order("name");
 
         if (error) {
           throw error;
+        }
+        if (data.length !== PRODUCT_CATEGORIES.length) {
+          throw new Error(
+            "The product categories are incomplete. Run the latest Supabase schema to update them.",
+          );
         }
         if (active) {
           setCategories(data ?? []);
@@ -217,8 +224,6 @@ export default function NewProductPage() {
     const costPrice = Number(values.get("costPrice"));
     const sellingPrice = Number(values.get("sellingPrice"));
     const reorderLevel = Number(values.get("reorderLevel") || 0);
-    const initialQuantity = Number(values.get("initialQuantity") || 0);
-    const expiresOn = String(values.get("expiresOn") ?? "") || null;
     const image = values.get("image");
 
     if (name.length < 2 || name.length > 120 || !unit) {
@@ -238,11 +243,9 @@ export default function NewProductPage() {
       !Number.isFinite(costPrice) ||
       !Number.isFinite(sellingPrice) ||
       !Number.isFinite(reorderLevel) ||
-      !Number.isFinite(initialQuantity) ||
       costPrice < 0 ||
       sellingPrice < 0 ||
-      reorderLevel < 0 ||
-      initialQuantity < 0
+      reorderLevel < 0
     ) {
       setNotice({ kind: "error", text: "Enter valid prices and quantities." });
       setSaving(false);
@@ -307,21 +310,6 @@ export default function NewProductPage() {
       }
 
       const warnings: string[] = [];
-      if (initialQuantity > 0) {
-        const { error: stockError } = await supabase.rpc(
-          "record_stock_receipt",
-          {
-            p_product_id: product.id,
-            p_quantity: initialQuantity,
-            p_unit_cost: costPrice,
-            p_expires_on: expiresOn,
-            p_notes: "Initial stock entered with product.",
-          },
-        );
-        if (stockError) {
-          warnings.push(`Product saved, but initial stock was not recorded: ${stockError.message}`);
-        }
-      }
 
       if (image instanceof File && image.size > 0) {
         const extension = image.name.split(".").pop()?.toLowerCase();
@@ -380,7 +368,7 @@ export default function NewProductPage() {
           ? { kind: "error", text: warnings.join(" ") }
           : {
               kind: "success",
-              text: "Product saved to the database and active catalog. Receive stock before recording a sale.",
+              text: "Product saved to the active catalog. Use Re-stock to add inventory before recording a sale.",
             },
       );
     } catch (error) {
@@ -397,7 +385,7 @@ export default function NewProductPage() {
   return (
     <PortalShell
       title="Add product"
-      description="AI suggests a category as you type. You can change it before saving."
+      description="Add a new product to the catalog. Set its details and pricing, then use Re-stock to enter inventory."
       requiredRole="admin"
     >
       {categoriesError && (
@@ -518,25 +506,6 @@ export default function NewProductPage() {
                   only.
                 </span>
               </label>
-              <label>
-                Initial stock quantity (optional)
-                <input
-                  min="0.001"
-                  name="initialQuantity"
-                  placeholder="Enter units currently on hand"
-                  step="0.001"
-                  type="number"
-                />
-                <span className="field-note">
-                  Enter the quantity you already have. Leaving this blank
-                  creates the catalog item with 0 stock; you can add stock
-                  later from Receive stock.
-                </span>
-              </label>
-              <label>
-                Expiry date (optional)
-                <input name="expiresOn" type="date" />
-              </label>
             </div>
 
             <label>
@@ -560,7 +529,7 @@ export default function NewProductPage() {
                     {" "}
                     <Link href="/products">View product catalog</Link>
                     {" · "}
-                    <Link href="/admin/stock">Receive stock</Link>
+                    <Link href="/admin/stock">Re-stock inventory</Link>
                   </>
                 )}
               </p>

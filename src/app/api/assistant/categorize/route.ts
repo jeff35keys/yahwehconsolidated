@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { generateAssistantText } from "@/lib/ai/generateText";
+import { PRODUCT_CATEGORIES } from "@/lib/productCategories";
 import { requireAdmin } from "@/lib/supabase/requireAdmin";
 
 function extractJson(text: string) {
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
   const { data: categories, error: categoriesError } = await client
     .from("categories")
     .select("id, name")
+    .in("name", [...PRODUCT_CATEGORIES])
     .order("name");
 
   if (categoriesError) {
@@ -61,9 +63,9 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
-  if (!categories.length) {
+  if (categories.length !== PRODUCT_CATEGORIES.length) {
     return NextResponse.json(
-      { error: "Add at least one product category before using auto-categorize." },
+      { error: "The product categories are incomplete. Run the latest Supabase schema." },
       { status: 409 },
     );
   }

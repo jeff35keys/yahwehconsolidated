@@ -28,7 +28,7 @@ type Notice = {
   text: string;
 };
 
-export default function ReceiveStockPage() {
+export default function RestockPage() {
   const showToast = useToast();
   const [products, setProducts] = useState<ProductChoice[]>([]);
   const [productId, setProductId] = useState("");
@@ -139,7 +139,7 @@ export default function ReceiveStockPage() {
         throw receiptError;
       }
       if (typeof data !== "string" || !data) {
-        throw new Error("The stock receipt was saved without a batch reference.");
+        throw new Error("The re-stock entry was saved without a batch reference.");
       }
 
       showToast(
@@ -147,7 +147,7 @@ export default function ReceiveStockPage() {
       );
       setNotice({
         kind: "success",
-        text: `Stock receipt saved: ${parsedQuantity} ${selectedProduct?.unit ?? "units"} added for ${selectedProduct?.name ?? "the selected product"}.`,
+        text: `Re-stock saved: ${parsedQuantity} ${selectedProduct?.unit ?? "units"} added for ${selectedProduct?.name ?? "the selected product"}.`,
       });
       announceInventoryUpdated();
       setQuantity("");
@@ -159,7 +159,7 @@ export default function ReceiveStockPage() {
         text:
           receiptError instanceof Error
             ? receiptError.message
-            : "Could not receive this stock.",
+            : "Could not re-stock this product.",
       });
     } finally {
       setSaving(false);
@@ -168,8 +168,8 @@ export default function ReceiveStockPage() {
 
   return (
     <PortalShell
-      title="Receive stock"
-      description="Add a dated inventory batch. Stock receipts are restricted to administrators."
+      title="Re-stock"
+      description="Add a new inventory batch to an existing product. Re-stocking is restricted to administrators."
       requiredRole="admin"
     >
       {error && (
@@ -180,7 +180,7 @@ export default function ReceiveStockPage() {
       {loading && <p className="audit-message">Loading product catalog...</p>}
       {!loading && products.length === 0 && (
         <p className="audit-message">
-          Add an active product before receiving stock.
+          Add an active product before re-stocking inventory.
         </p>
       )}
 
@@ -261,7 +261,7 @@ export default function ReceiveStockPage() {
             disabled={saving || loading || products.length === 0}
             type="submit"
           >
-            {saving ? "Recording stock..." : "Receive stock"}
+            {saving ? "Saving re-stock..." : "Re-stock product"}
           </button>
         </form>
       </section>

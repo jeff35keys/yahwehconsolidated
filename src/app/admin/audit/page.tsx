@@ -97,7 +97,7 @@ export default function AdminAuditPage() {
             Add product
           </Link>
           <Link className="portal-switch" href="/admin/stock">
-            Receive stock
+            Re-stock
           </Link>
           <Link className="portal-switch" href="/notifications">
             Notifications

@@ -147,19 +147,16 @@ create table if not exists public.categories (
 
 insert into public.categories (name)
 values
-  ('Bakery'),
-  ('Baby'),
-  ('Beverages'),
-  ('Dairy & Eggs'),
-  ('Frozen Foods'),
-  ('Household'),
-  ('Meat & Seafood'),
-  ('Other'),
-  ('Pantry & Grocery'),
-  ('Personal Care'),
-  ('Pet Supplies'),
-  ('Produce'),
-  ('Snacks & Confectionery')
+  ('Drugs'),
+  ('Provisions'),
+  ('Body care'),
+  ('Drinks'),
+  ('Food Items'),
+  ('Stationaries'),
+  ('Kitchen Utensils'),
+  ('Clothings'),
+  ('House hold items'),
+  ('Electricals')
 on conflict (name) do nothing;
 
 create table if not exists public.products (
@@ -179,6 +176,50 @@ create table if not exists public.products (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+update public.products as product
+set category_id = target.id
+from public.categories as old_category
+cross join public.categories as target
+where product.category_id = old_category.id
+  and target.name = case old_category.name
+    when 'Bakery' then 'Food Items'
+    when 'Baby' then 'Body care'
+    when 'Beverages' then 'Drinks'
+    when 'Dairy & Eggs' then 'Food Items'
+    when 'Frozen Foods' then 'Food Items'
+    when 'Household' then 'House hold items'
+    when 'Meat & Seafood' then 'Food Items'
+    when 'Other' then 'Provisions'
+    when 'Pantry & Grocery' then 'Provisions'
+    when 'Personal Care' then 'Body care'
+    when 'Pet Supplies' then 'Provisions'
+    when 'Produce' then 'Food Items'
+    when 'Snacks & Confectionery' then 'Food Items'
+    else 'Provisions'
+  end
+  and old_category.name not in (
+    'Drugs', 'Provisions', 'Body care', 'Drinks', 'Food Items',
+    'Stationaries', 'Kitchen Utensils', 'Clothings',
+    'House hold items', 'Electricals'
+  );
+
+delete from public.categories
+where name not in (
+  'Drugs', 'Provisions', 'Body care', 'Drinks', 'Food Items',
+  'Stationaries', 'Kitchen Utensils', 'Clothings',
+  'House hold items', 'Electricals'
+);
+
+alter table public.categories
+  drop constraint if exists categories_allowed_names;
+alter table public.categories
+  add constraint categories_allowed_names
+  check (name in (
+    'Drugs', 'Provisions', 'Body care', 'Drinks', 'Food Items',
+    'Stationaries', 'Kitchen Utensils', 'Clothings',
+    'House hold items', 'Electricals'
+  ));
 
 comment on column public.products.image_path is
   'Optional path in the product-images Storage bucket; product creation does not require an image.';
@@ -971,3 +1012,427 @@ create policy "Admins can delete product images"
 --   from auth.users
 --   where lower(email) = lower('admin@example.com')
 -- );
+
+create table if not exists public.public_announcements (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (length(trim(title)) between 5 and 120),
+  body text not null check (length(trim(body)) between 10 and 5000),
+  is_published boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.public_announcements enable row level security;
+grant select on public.public_announcements to anon, authenticated;
+grant insert, update, delete on public.public_announcements to authenticated;
+
+drop policy if exists "Anyone can read published announcements"
+  on public.public_announcements;
+create policy "Anyone can read published announcements"
+  on public.public_announcements for select to anon, authenticated
+  using (is_published);
+
+drop policy if exists "Admins can manage public announcements"
+  on public.public_announcements;
+create policy "Admins can manage public announcements"
+  on public.public_announcements for all to authenticated
+  using (exists (
+    select 1
+    from public.profiles p
+    where p.id = (select auth.uid())
+      and p.role = 'admin'
+  ))
+  with check (exists (
+    select 1
+    from public.profiles p
+    where p.id = (select auth.uid())
+      and p.role = 'admin'
+  ));
+
+create or replace function public.update_public_announcement_timestamp()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists set_public_announcement_updated_at
+  on public.public_announcements;
+create trigger set_public_announcement_updated_at
+  before update on public.public_announcements
+  for each row execute function public.update_public_announcement_timestamp();
+
+comment on table public.public_announcements is
+  'Admin-managed public announcements shown on the Yahweh landing page.';
+
+create table if not exists public.service_pages (
+  slug text primary key check (slug in ('projects', 'international-services')),
+  title text not null,
+  eyebrow text not null,
+  intro text not null,
+  sections jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(sections) = 'array'),
+  carousel_images jsonb not null default '[]'::jsonb,
+  commitment_title text not null,
+  commitment text not null,
+  highlights_title text not null,
+  highlights jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(highlights) = 'array'),
+  tagline text not null,
+  cta_title text not null,
+  cta text not null,
+  image_path text not null,
+  image_alt text not null,
+  image_credit text not null,
+  image_license text not null,
+  image_source_url text not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.service_pages
+  add column if not exists carousel_images jsonb not null default '[]'::jsonb;
+
+alter table public.service_pages enable row level security;
+grant select on public.service_pages to anon, authenticated;
+
+drop policy if exists "Anyone can read service pages" on public.service_pages;
+create policy "Anyone can read service pages"
+  on public.service_pages for select to anon, authenticated
+  using (true);
+
+insert into public.service_pages (
+  slug, title, eyebrow, intro, sections, carousel_images, commitment_title,
+  commitment, highlights_title, highlights, tagline, cta_title, cta,
+  image_path, image_alt, image_credit, image_license, image_source_url
+)
+values
+(
+  'projects',
+  'Yahweh Project Services',
+  'Yahweh Consolidated Services Limited',
+  'Welcome to Yahweh Project Services. We provide comprehensive project services designed to transform ideas into successful, sustainable and measurable outcomes. We combine professional expertise, technical knowledge, innovative technology and practical industry experience to deliver projects across surveying, engineering, construction, marine operations, infrastructure development and related sectors. Our approach is built on quality, accuracy, safety, efficiency and client satisfaction. From initial project conceptualisation and feasibility studies to planning, execution, supervision and final delivery, we work closely with our clients to ensure every project meets its objectives, specifications and expectations.',
+  jsonb_build_array(
+    jsonb_build_object(
+      'heading', 'Surveying and Geomatics Services',
+      'intro', 'We provide professional land and geospatial data acquisition, mapping and surveying solutions to support infrastructure development, property management, engineering and construction projects.',
+      'image', jsonb_build_object(
+        'path', '/images/services/project-surveying.jpg',
+        'alt', 'Surveying students using a total station in a field training exercise.',
+        'credit', 'LouisvilleUSACE, “Students learn survey techniques”',
+        'license', 'CC BY 2.0',
+        'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+        'source_url', 'https://www.flickr.com/photos/37721397@N06/20352316756'
+      ),
+      'items', jsonb_build_array(
+        'Land and cadastral surveying.',
+        'Topographic and engineering surveys.',
+        'Hydrographic and bathymetric surveys.',
+        'Geospatial mapping and GIS solutions.',
+        'Setting-out and construction surveys.',
+        'Boundary demarcation and verification.',
+        'As-built surveys and documentation.',
+        'Drone and aerial mapping solutions.'
+      )
+    ),
+    jsonb_build_object(
+      'heading', 'Engineering and Construction Services',
+      'intro', 'We deliver engineering and construction solutions that support the development of residential, commercial, industrial and public infrastructure.',
+      'image', jsonb_build_object(
+        'path', '/images/services/project-construction-worker.jpg',
+        'alt', 'Construction workers placing reinforcement on a building project.',
+        'credit', 'billjacobus1, “Construction Worker Houston Texas 1”',
+        'license', 'CC BY 2.0',
+        'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+        'source_url', 'https://www.flickr.com/photos/67513462@N00/122497422'
+      ),
+      'items', jsonb_build_array(
+        'Civil and structural engineering.',
+        'Building construction and development.',
+        'Roads, drainage and infrastructure works.',
+        'Rehabilitation and renovation projects.',
+        'Engineering design and consultancy.',
+        'Construction supervision and project monitoring.',
+        'Procurement and supply of construction materials.'
+      )
+    ),
+    jsonb_build_object(
+      'heading', 'Marine and Offshore Project Services',
+      'intro', 'We provide technical and operational support for marine, coastal, inland waterway and offshore-related projects.',
+      'image', jsonb_build_object(
+        'path', '/images/services/project-marine-survey-vessel.jpg',
+        'alt', 'NOAA survey vessel Thomas Jefferson underway at sea.',
+        'credit', 'NOAA''s National Ocean Service, “NOAA Ship Thomas Jefferson”',
+        'license', 'CC BY 2.0',
+        'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+        'source_url', 'https://www.flickr.com/photos/40322276@N04/4505637567'
+      ),
+      'items', jsonb_build_array(
+        'Hydrographic and bathymetric surveys.',
+        'Seabed mapping and investigation.',
+        'Marine route and channel surveys.',
+        'Dredging survey support.',
+        'Inland waterway assessment.',
+        'Marine engineering support.',
+        'Environmental and geospatial data acquisition.'
+      )
+    ),
+    jsonb_build_object(
+      'heading', 'Project Management and Consultancy',
+      'intro', 'We provide professional project management and consultancy services to help clients plan, coordinate, execute and successfully deliver projects within agreed specifications, budgets and timelines.',
+      'image', jsonb_build_object(
+        'path', '/images/services/project-surveying-noaa.jpg',
+        'alt', 'A surveyor works with a total station near the Lincoln Memorial.',
+        'credit', 'NOAA''s National Ocean Service, “Surveying at the Lincoln Memorial”',
+        'license', 'CC BY 2.0',
+        'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+        'source_url', 'https://www.flickr.com/photos/40322276@N04/13266228925'
+      ),
+      'items', jsonb_build_array(
+        'Project planning and development.',
+        'Feasibility studies and technical assessments.',
+        'Project coordination and supervision.',
+        'Cost estimation and budget monitoring.',
+        'Contract administration support.',
+        'Quality assurance and project reporting.',
+        'Technical advisory and consultancy.'
+      )
+    ),
+    jsonb_build_object(
+      'heading', 'Procurement, Equipment and Technical Support',
+      'intro', 'We facilitate the sourcing, procurement and supply of quality equipment, machinery, tools and technical materials required for project execution.',
+      'image', jsonb_build_object(
+        'path', '/images/services/project-construction-machinery.jpg',
+        'alt', 'Construction machinery at a work site.',
+        'credit', 'Klearchos Kapoutsis, “Construction Machinery”',
+        'license', 'CC BY 2.0',
+        'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+        'source_url', 'https://www.flickr.com/photos/8383084@N06/5857999492'
+      ),
+      'items', jsonb_build_array(
+        'Heavy-duty equipment and machinery sourcing.',
+        'Construction equipment procurement.',
+        'Surveying and geospatial instruments.',
+        'Industrial tools and technical supplies.',
+        'Equipment leasing and logistics coordination.',
+        'Technical support and equipment solutions.'
+      )
+    )
+  ),
+  jsonb_build_array(
+    jsonb_build_object(
+      'path', '/images/services/project-surveying.jpg',
+      'alt', 'Surveying students using a total station in a field training exercise.',
+      'credit', 'LouisvilleUSACE, “Students learn survey techniques”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/37721397@N06/20352316756'
+    ),
+    jsonb_build_object(
+      'path', '/images/services/project-surveying-noaa.jpg',
+      'alt', 'A surveyor works with a total station near the Lincoln Memorial.',
+      'credit', 'NOAA''s National Ocean Service, “Surveying at the Lincoln Memorial”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/40322276@N04/13266228925'
+    ),
+    jsonb_build_object(
+      'path', '/images/services/project-construction-machinery.jpg',
+      'alt', 'Construction machinery at a work site.',
+      'credit', 'Klearchos Kapoutsis, “Construction Machinery”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/8383084@N06/5857999492'
+    ),
+    jsonb_build_object(
+      'path', '/images/services/project-construction-worker.jpg',
+      'alt', 'Construction workers placing reinforcement on a building project.',
+      'credit', 'billjacobus1, “Construction Worker Houston Texas 1”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/67513462@N00/122497422'
+    ),
+    jsonb_build_object(
+      'path', '/images/services/project-marine-survey-vessel.jpg',
+      'alt', 'NOAA survey vessel Thomas Jefferson underway at sea.',
+      'credit', 'NOAA''s National Ocean Service, “NOAA Ship Thomas Jefferson”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/40322276@N04/4505637567'
+    )
+  ),
+  'Our Commitment',
+  'At Yahweh Consolidated Services Limited, we understand that every project represents an investment, a vision and an opportunity to create lasting value. We are committed to providing dependable professional services, innovative solutions and efficient project delivery through integrity, competence and attention to detail.',
+  'Why Choose Yahweh Consolidated Services Limited?',
+  jsonb_build_array(
+    'Professional and multidisciplinary expertise.',
+    'Commitment to quality and international best practices.',
+    'Technology-driven solutions.',
+    'Cost-effective project delivery.',
+    'Strong focus on safety and reliability.',
+    'Client-focused service delivery.',
+    'Commitment to long-term partnerships.'
+  ),
+  'We Plan. We Survey. We Engineer. We Build. We Deliver.',
+  'Let''s Build Something Great Together',
+  'Whether you are planning a surveying assignment, engineering development, construction project, marine operation or infrastructure investment, Yahweh Consolidated Services Limited is ready to partner with you. Contact us today to discuss your project requirements and discover how we can turn your vision into reality.',
+  '/images/services/project-surveying.jpg',
+  'Surveying students using a total station in a field training exercise.',
+  'LouisvilleUSACE, “Students learn survey techniques”',
+  'Creative Commons Attribution 2.0 (CC BY 2.0)',
+  'https://www.flickr.com/photos/37721397@N06/20352316756'
+),
+(
+  'international-services',
+  'Yahweh International Services',
+  'Global trade, sourcing, import and export',
+  'Welcome to Yahweh International Services, your trusted partner in global trade, sourcing, import and export solutions. We are committed to connecting businesses, suppliers, manufacturers and customers across international borders. We bridge geographical boundaries through reliable global sourcing, product procurement, supply, import and export solutions, helping businesses and individuals access quality products and profitable markets around the world. Whether you are looking to source products, supply goods such as automobiles, heavy-duty plants and equipment, agricultural products and other commodities, import from international markets or export your products to destinations across the globe, we are your dependable trade partner. Our mission is to make international trade simpler, smarter, more reliable and accessible to everyone by creating seamless connections between global markets and local opportunities.',
+  jsonb_build_array(
+    jsonb_build_object(
+      'heading', 'What We Do',
+      'intro', 'We connect businesses and customers to dependable global sourcing and trade opportunities.',
+      'image', jsonb_build_object(
+        'path', '/images/services/international-port-cranes-containers.jpg',
+        'alt', 'Ships, cranes and cargo containers at a port.',
+        'credit', 'JAXPORT, “Ships, Cranes, Containers”',
+        'license', 'CC BY 2.0',
+        'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+        'source_url', 'https://www.flickr.com/photos/24847875@N05/2573736910'
+      ),
+      'items', jsonb_build_array(
+        'Global Sourcing and Procurement.',
+        'Import and Export Services.',
+        'Automobile Supply.',
+        'Heavy-Duty Plants and Equipment Supply.',
+        'Agricultural Products and Commodities.',
+        'General Merchandise and Product Supply.',
+        'International Trade Facilitation.'
+      )
+    )
+  ),
+  jsonb_build_array(
+    jsonb_build_object(
+      'path', '/images/services/international-trade-port.jpg',
+      'alt', 'Cargo containers and port operations representing international trade.',
+      'credit', 'USDAgov, “20141002-OC-RBN-0718”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/41284017@N08/15274588099'
+    ),
+    jsonb_build_object(
+      'path', '/images/services/international-container-port-oakland.jpg',
+      'alt', 'Container ships docked at the Port of Oakland.',
+      'credit', 'jdnx, “Container Ships @ Port of Oakland”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/21442511@N08/3464243881'
+    ),
+    jsonb_build_object(
+      'path', '/images/services/international-container-terminal.jpg',
+      'alt', 'Shipping containers and cranes at the Port of Houston terminal.',
+      'credit', 'roy.luck, “Bayport container terminal, Port of Houston”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/21550937@N03/5647691362'
+    ),
+    jsonb_build_object(
+      'path', '/images/services/international-container-ship.jpg',
+      'alt', 'Container ship at the Thamesport shipping terminal.',
+      'credit', 'suvodeb, “Container ship at Thamesport”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/8706370@N02/6614272657'
+    ),
+    jsonb_build_object(
+      'path', '/images/services/international-port-cranes-containers.jpg',
+      'alt', 'Ships, cranes and cargo containers at a port.',
+      'credit', 'JAXPORT, “Ships, Cranes, Containers”',
+      'license', 'CC BY 2.0',
+      'license_url', 'https://creativecommons.org/licenses/by/2.0/',
+      'source_url', 'https://www.flickr.com/photos/24847875@N05/2573736910'
+    )
+  ),
+  'Our Promise',
+  'We are committed to delivering reliability, quality, efficiency and customer satisfaction in every transaction. From identifying the right suppliers to delivering products across international borders, we work to make global trade easier and more accessible.',
+  'What We Deliver',
+  '[]'::jsonb,
+  'We Source. We Supply. We Import. We Export. We Connect the World.',
+  'Take Your Business Beyond Borders',
+  'Let us take your business beyond borders. Contact us today. We bring the world to your doorstep!',
+  '/images/services/international-trade-port.jpg',
+  'Cargo containers and port operations representing international trade.',
+  'USDAgov, “20141002-OC-RBN-0718”',
+  'Creative Commons Attribution 2.0 (CC BY 2.0)',
+  'https://www.flickr.com/photos/41284017@N08/15274588099'
+)
+on conflict (slug) do update set
+  title = excluded.title,
+  eyebrow = excluded.eyebrow,
+  intro = excluded.intro,
+  sections = excluded.sections,
+  carousel_images = excluded.carousel_images,
+  commitment_title = excluded.commitment_title,
+  commitment = excluded.commitment,
+  highlights_title = excluded.highlights_title,
+  highlights = excluded.highlights,
+  tagline = excluded.tagline,
+  cta_title = excluded.cta_title,
+  cta = excluded.cta,
+  image_path = excluded.image_path,
+  image_alt = excluded.image_alt,
+  image_credit = excluded.image_credit,
+  image_license = excluded.image_license,
+  image_source_url = excluded.image_source_url,
+  updated_at = now()
+where (
+  public.service_pages.title,
+  public.service_pages.eyebrow,
+  public.service_pages.intro,
+  public.service_pages.sections,
+  public.service_pages.carousel_images,
+  public.service_pages.commitment_title,
+  public.service_pages.commitment,
+  public.service_pages.highlights_title,
+  public.service_pages.highlights,
+  public.service_pages.tagline,
+  public.service_pages.cta_title,
+  public.service_pages.cta,
+  public.service_pages.image_path,
+  public.service_pages.image_alt,
+  public.service_pages.image_credit,
+  public.service_pages.image_license,
+  public.service_pages.image_source_url
+) is distinct from (
+  excluded.title,
+  excluded.eyebrow,
+  excluded.intro,
+  excluded.sections,
+  excluded.carousel_images,
+  excluded.commitment_title,
+  excluded.commitment,
+  excluded.highlights_title,
+  excluded.highlights,
+  excluded.tagline,
+  excluded.cta_title,
+  excluded.cta,
+  excluded.image_path,
+  excluded.image_alt,
+  excluded.image_credit,
+  excluded.image_license,
+  excluded.image_source_url
+);
+
+alter table public.service_pages
+  drop constraint if exists service_pages_exactly_five_images;
+alter table public.service_pages
+  add constraint service_pages_exactly_five_images
+  check (
+    jsonb_typeof(carousel_images) = 'array'
+    and jsonb_array_length(carousel_images) = 5
+  );
+
+comment on table public.service_pages is
+  'Public, read-only copy and image attribution for Yahweh International and Project Services pages.';

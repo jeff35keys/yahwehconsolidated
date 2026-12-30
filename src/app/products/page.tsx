@@ -99,7 +99,7 @@ export default function ProductsPage() {
 
   return (
     <PortalShell
-      title="Products and stock"
+      title="Inventory"
       description="Search the catalog and see on-hand, sellable, expired, and valuation totals."
     >
       <div className="portal-toolbar">
@@ -126,7 +126,7 @@ export default function ProductsPage() {
       {!loading && !error && visibleProducts.length === 0 && (
         <p className="audit-message">
           {products.length === 0
-            ? "No active products yet. Ask an administrator to add products and receive stock."
+            ? "No active products yet. Ask an administrator to add products and re-stock inventory."
             : "No products match your search."}
         </p>
       )}

@@ -102,7 +102,7 @@ export default function NotificationsPage() {
 
   return (
     <PortalShell
-      title="Inventory notifications"
+      title="Notifications"
       description="Live alerts for expired items, upcoming expiry dates, and stock at or below its reorder level."
     >
       <div className="portal-toolbar">

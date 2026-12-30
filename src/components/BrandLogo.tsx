@@ -5,9 +5,9 @@ export function BrandLogo() {
     <Image
       alt="Yahweh Consolidated Services Limited"
       className="brand-logo"
-      height={308}
-      src="/images/RE-%20YAHWEH%20LOGO.jpg%20(2).jpeg"
-      width={1477}
+      height={281}
+      src="/images/new%20RE-%20YAHWEH%20LOGO.jpg%20(3).jpeg"
+      width={1615}
     />
   );
 }

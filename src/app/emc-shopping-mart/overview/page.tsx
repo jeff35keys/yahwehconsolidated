@@ -209,7 +209,7 @@ export default function DashboardPage() {
               </div>
               <div className="quick-action-grid">
                 <Link className="quick-action" href="/sales/new">
-                  <strong>Record a sale</strong>
+                  <strong>Sales</strong>
                   <span>Checkout products and update stock automatically.</span>
                 </Link>
                 <Link className="quick-action" href="/products">

@@ -631,7 +631,7 @@ export default function SalesHistoryPage() {
 
   return (
     <PortalShell
-      title="Sales history"
+      title="Transaction History"
       description="Review timestamped transactions, sale items, payment method, and gross profit."
     >
       <div className="portal-toolbar sales-history-toolbar">

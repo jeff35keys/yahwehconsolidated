@@ -9,17 +9,17 @@ const emcWorkspaces = [
   },
   {
     href: "/products",
-    title: "Products & stock",
+    title: "Inventory",
     description: "Browse products and check their sellable quantities.",
   },
   {
     href: "/sales/new",
-    title: "Record a sale",
+    title: "Sales",
     description: "Create a sale using catalog or manual sale items.",
   },
   {
     href: "/sales",
-    title: "Sales history",
+    title: "Transaction History",
     description: "Review transactions, print receipts, and export history.",
   },
   {
@@ -29,7 +29,7 @@ const emcWorkspaces = [
   },
   {
     href: "/reports",
-    title: "Reports & charts",
+    title: "Reports & Charts",
     description: "Review sales performance and current inventory valuation.",
   },
   {

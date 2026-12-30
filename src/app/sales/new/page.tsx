@@ -134,7 +134,7 @@ export default function NewSalePage() {
     if (Number(product.sellable_quantity) <= 0) {
       setNotice({
         kind: "error",
-        text: `${product.name} has no sellable stock. Receive stock before adding it to this sale.`,
+        text: `${product.name} has no sellable stock. Re-stock it before adding it to this sale.`,
       });
       return;
     }
@@ -342,7 +342,7 @@ export default function NewSalePage() {
       if (receiptLookupError || !receipt) {
         setNotice({
           kind: "error",
-          text: `Sale was saved, but its receipt number could not be loaded. Verify it in Sales history using reference ${data.slice(0, 8).toUpperCase()}.`,
+          text: `Sale was saved, but its receipt number could not be loaded. Verify it in Transaction History using reference ${data.slice(0, 8).toUpperCase()}.`,
         });
       } else {
         showToast(`Sale recorded successfully. Receipt #${receipt.sale_number}.`);

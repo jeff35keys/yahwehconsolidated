@@ -34,18 +34,19 @@ type PortalShellProps = {
 const primaryLinks = [
   { href: "/", label: "Home / Services" },
   { href: "/emc-shopping-mart/overview", label: "Overview" },
-  { href: "/products", label: "Products & stock" },
-  { href: "/sales/new", label: "Record a sale" },
-  { href: "/sales", label: "Sales history" },
+  { href: "/sales/new", label: "Sales" },
+  { href: "/products", label: "Inventory" },
+  { href: "/sales", label: "Transaction History" },
   { href: "/ledger", label: "Inventory ledger" },
-  { href: "/reports", label: "Reports & charts" },
   { href: "/notifications", label: "Notifications" },
+  { href: "/reports", label: "Reports & Charts" },
   { href: "/admin/assistant", label: "Market insight" },
 ];
 
 const adminLinks = [
   { href: "/admin/products/new", label: "Add product" },
-  { href: "/admin/stock", label: "Receive stock" },
+  { href: "/admin/stock", label: "Re-stock" },
+  { href: "/admin/announcements", label: "Public announcements" },
   { href: "/admin/messages", label: "Contact messages" },
   { href: "/admin/users", label: "Manage accounts" },
   { href: "/admin/audit", label: "Login audit" },
