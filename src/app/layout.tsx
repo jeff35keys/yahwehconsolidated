@@ -20,7 +20,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          {children}
+          <footer className="global-footer">
+            <span>© 2026 Yahweh</span>
+          </footer>
+        </ToastProvider>
       </body>
     </html>
   );

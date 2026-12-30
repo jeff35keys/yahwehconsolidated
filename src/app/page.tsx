@@ -144,9 +144,6 @@ export default async function HomePage() {
             )
           )}
         </section>
-        <footer className="selection-footer">
-          <span>© 2026 Yahweh</span>
-        </footer>
       </section>
     </main>
   );

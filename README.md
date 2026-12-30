@@ -78,6 +78,8 @@ The same schema seeds the public service-page text, five carousel images per pag
 
 Yahweh-branded pages use `public/images/new RE- YAHWEH LOGO.jpg (3).jpeg` as their wordmark; the browser icon and selection-page header use the same asset. The responsive landing page includes About Us and New Updates information and presents the three section logos in centered cards without a carousel. The optional login/registration background remains `public/images/auth-background.jpg`.
 
+Every application route includes the shared `© 2026 Yahweh` footer.
+
 The public landing page's New Updates feed combines the latest published announcements with the latest service-page content updates. Administrators can create, publish, unpublish, and delete announcements at `/admin/announcements`; drafts are visible only to administrators. Re-run `supabase/schema.sql` to create the announcements table and its public-read/admin-write row-level security policies.
 
 ## Google sign-in setup
