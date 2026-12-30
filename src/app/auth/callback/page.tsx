@@ -98,6 +98,20 @@ export default function AuthCallbackPage() {
           );
         }
 
+        if (accountRole !== requestedRole) {
+          const { error: signOutError } = await supabase.auth.signOut();
+          if (signOutError) {
+            throw new Error(
+              "This Google account does not have the requested portal access, and sign-out failed. Please sign out manually.",
+            );
+          }
+          throw new Error(
+            requestedRole === "admin"
+              ? "This Google account does not have administrator access. Contact the project owner."
+              : "This Google account is not registered as staff. Use the administrator sign-in page or contact the project owner.",
+          );
+        }
+
         setRole(accountRole);
         router.replace(businessDestination);
         router.refresh();
